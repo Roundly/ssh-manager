@@ -1,0 +1,15 @@
+.DS_Store
+__pycache__/
+*.py[co]
+.venv/
+backups/
+build/
+dist/
+*.app/
+*.zip
+*.sqlite3*
+.ssh/
+.env
+.env.*
+*.pem
+*.key

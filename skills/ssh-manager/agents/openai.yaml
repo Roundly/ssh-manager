@@ -1,0 +1,3 @@
+interface:
+  display_name: "SSH Manager"
+  short_description: "Find the right saved SSH machine and route"

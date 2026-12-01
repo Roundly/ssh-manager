@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>ssh-manager · SSH 设备台账</title>
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <link rel="stylesheet" href="/inventory.css">
+  <script src="/i18n.js" defer></script>
+  <script src="/browser-session.js" defer></script>
+  <script src="/inventory.js" defer></script>
+</head>
+<body class="inventory-page">
+  <header class="app-header">
+    <div class="app-width app-header-inner">
+      <div class="app-brand"><img class="app-mark" src="/favicon.png" width="34" height="34" alt=""><strong>ssh-manager</strong></div>
+      <nav class="app-nav" aria-label="工作区">
+        <a href="/" aria-current="page" id="inventory-link">设备台账</a>
+        <a id="settings" href="/settings">高级配置</a>
+      </nav>
+      <div class="app-header-tools"><span class="app-local"><span aria-hidden="true"></span>仅本机</span><select id="app-language" class="app-language" aria-label="界面语言"><option value="zh-CN">简体中文</option><option value="en">English</option></select><a class="app-action" id="add-device" href="/settings?add=1"><span aria-hidden="true">+</span>添加设备</a></div>
+    </div>
+  </header>
+  <main class="app-width">
+    <p id="page-message" class="notice" role="status" hidden></p>
+    <section class="network" aria-labelledby="network-title">
+      <div class="section-head">
+        <div><h2 id="network-title">本机网络</h2><p id="default-route" class="subtle">正在读取本机网络状态…</p></div>
+        <div class="actions"><button id="refresh-network" class="button quiet"><span aria-hidden="true" class="refresh-glyph">↻</span>刷新网口</button><button id="open-guide" class="button">配置指南</button></div>
+      </div>
+      <div class="interfaces" id="interfaces" aria-live="polite"></div>
+    </section>
+
+    <div class="workspace">
+      <section class="panel inventory" aria-labelledby="inventory-title">
+        <div class="panel-head list-head">
+          <div><h1 id="inventory-title">设备列表</h1><p id="inventory-count" class="subtle">正在读取 SSH 设备…</p></div>
+          <div class="actions table-tools">
+            <label class="search-field"><span class="search-icon" aria-hidden="true"></span><input class="search" id="search" type="search" placeholder="搜索设备、别名或地址" aria-label="搜索设备、别名或地址"></label>
+            <button id="reload" class="button quiet">重新读取</button>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table role="table" aria-labelledby="inventory-title">
+            <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">设备</th><th scope="col" role="columnheader">有线</th><th scope="col" role="columnheader">Wi-Fi</th><th scope="col" role="columnheader">Tailscale</th><th scope="col" role="columnheader">现有地址</th></tr></thead>
+            <tbody id="devices" role="rowgroup"></tbody>
+          </table>
+        </div>
+        <p class="table-note" id="table-note">点击地址查看连接详情，或在第一列修改设备名。</p>
+      </section>
+
+      <section class="panel details" aria-labelledby="detail-title" id="details">
+        <button class="button quiet back-to-list" id="back-to-list"><span aria-hidden="true">↑</span> 返回设备列表</button>
+        <div class="panel-head detail-head">
+          <div><h2 id="detail-title" tabindex="-1">连接详情</h2><p class="subtle" id="detail-meta">从设备列表选择连接</p></div>
+          <span class="pill" id="link-kind" hidden></span>
+        </div>
+        <div id="editor" hidden>
+          <div class="detail-part route-part">
+            <div class="route-card">
+              <div class="part-head"><h3>连接路径</h3><span class="route-context" id="route-context"></span></div>
+              <ol class="route-path" id="route-path" aria-label="连接路径"></ol>
+              <div class="route-controls">
+                <label for="route-choice">本次路径</label>
+                <select id="route-choice" aria-describedby="route-help">
+                  <option value="auto">使用 SSH 配置</option>
+                </select>
+                <button class="button quiet" id="save-route" hidden>设为默认</button>
+              </div>
+              <p class="subtle" id="route-help" hidden></p>
+              <p class="inline-status" role="status" id="route-status" hidden></p>
+            </div>
+          </div>
+          <div class="detail-part">
+            <label for="target">目标 IP 或主机名</label>
+            <div class="address-controls">
+              <input id="target" class="mono" type="text" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="253" placeholder="输入 IP 或主机名">
+              <button class="button" id="preview">保存地址</button>
+            </div>
+            <p class="subtle address-note" id="address-note"></p>
+            <p class="inline-status" role="status" id="address-status" hidden></p>
+          </div>
+          <div class="detail-part diagnostic-part">
+            <div class="part-head diagnostic-head">
+              <div><h3>连接诊断</h3><p class="subtle" id="checked-at"></p></div>
+              <button class="button primary" id="diagnose">运行诊断</button>
+            </div>
+            <div id="diagnostic" aria-live="polite"></div>
+            <p class="subtle last-success" id="last-success" hidden></p>
+            <p class="inline-status" role="status" id="edit-status" hidden></p>
+          </div>
+          <details id="notes-part" class="detail-part connection-notes">
+            <summary>连接备注 <span class="subtle" id="note-state"></span></summary>
+            <div class="note-editor">
+              <label for="connection-note">网络条件与跳板</label>
+              <textarea id="connection-note" rows="3" maxlength="2000" placeholder="写下适用网络、跳板或连接前提" aria-describedby="note-help"></textarea>
+              <p id="note-help" class="subtle">备注保存到当前 SSH 别名的配置注释，供你或 AI 查阅。</p>
+              <div class="actions"><button id="save-note" class="button">保存备注</button><button id="copy-ai-config" class="button quiet">复制给 AI 的提示</button></div>
+              <p class="inline-status" role="status" id="note-status" hidden></p>
+            </div>
+          </details>
+          <div class="detail-part" id="connection-part">
+            <div class="part-head"><h3>终端连接</h3></div>
+            <div class="command"><span aria-hidden="true">$</span><code id="ssh-command"></code><button id="copy" class="button quiet">复制命令</button></div>
+            <div class="actions launch">
+              <select id="terminal" aria-label="选择终端">
+                <option value="iterm2">iTerm2</option><option value="ghostty">Ghostty</option><option value="terminal">macOS 终端</option>
+              </select>
+              <button id="connect" class="button">打开终端</button>
+            </div>
+            <p class="inline-status" role="status" id="connect-status" hidden></p>
+          </div>
+          <details class="detail-part history">
+            <summary>地址修改历史</summary>
+            <ul id="history"></ul>
+          </details>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <dialog id="guide" aria-labelledby="guide-title">
+    <form method="dialog" class="dialog-head"><div><h2 id="guide-title">网络配置指南</h2><p class="subtle">在 macOS「系统设置 → 网络」选择对应的服务。</p></div><button class="button quiet" aria-label="关闭指南">关闭</button></form>
+    <div class="guide-body">
+      <section><h3>通过跳板连接内网设备</h3><p>先确认 Mac 能访问已保存的跳板，以及该跳板能访问目标设备。在台账中选择目标，再从「本次路径」选择跳板并运行诊断。确认后可设为默认路径。</p></section>
+      <section><h3>网线直连设备</h3><p>没有 DHCP 时，为 Mac 和设备填写同网段的不同静态 IP。选一个 Wi-Fi 或 VPN 未占用的网段。专用直连口可留空路由器和 DNS。</p><dl class="guide-example"><div><dt>Mac 示例</dt><dd><code>10.77.0.1/24</code></dd></div><div><dt>设备示例</dt><dd><code>10.77.0.2/24</code></dd></div></dl><p id="guide-wired" class="subtle"></p></section>
+      <section><h3>通过路由器或 Wi-Fi 接入局域网</h3><p>有 DHCP 时，在服务的「详细信息 → TCP/IP」中选择「使用 DHCP」。从设备本机或路由器的 DHCP 租约中查看设备的 IP，再填入台账。</p></section>
+      <section><h3>保存两套 Mac 网络配置</h3><p>在「系统设置 → 网络 → 更多 → 位置」创建「设备直连」位置，配置专用有线接口；日常使用时切回原位置。</p></section>
+    </div>
+  </dialog>
+
+  <dialog id="rename-dialog" aria-labelledby="rename-title">
+    <form id="rename-form">
+      <div class="dialog-head"><div><h2 id="rename-title">修改设备名</h2><p class="subtle" id="rename-context"></p></div></div>
+      <div class="dialog-body rename-body">
+        <label for="rename-name">设备名</label>
+        <input id="rename-name" type="text" required maxlength="120" autocomplete="off">
+        <p class="inline-status" id="rename-error" role="alert" hidden></p>
+      </div>
+      <div class="dialog-actions">
+        <button class="button" id="cancel-rename" type="button">取消</button>
+        <button class="button primary" id="confirm-rename" type="submit">保存名称</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="save-dialog" aria-labelledby="save-title">
+    <div class="dialog-head"><div><h2 id="save-title">确认地址修改</h2><p id="save-summary" class="subtle"></p></div></div>
+    <div class="dialog-body">
+      <dl class="save-change"><div><dt id="save-current-label">当前地址</dt><dd id="save-current" class="mono"></dd></div><div><dt id="save-next-label">新地址</dt><dd id="save-next" class="mono"></dd></div></dl>
+      <p id="save-test"></p>
+      <details><summary>查看 SSH 配置差异</summary><pre id="diff"></pre></details>
+      <p class="subtle">保存时会自动备份 SSH 配置。</p>
+    </div>
+    <form method="dialog" class="dialog-actions">
+      <button class="button" id="cancel-save">返回</button>
+      <button class="button primary" id="confirm-save" type="button">确认保存</button>
+    </form>
+  </dialog>
+</body>
+</html>
